@@ -1,0 +1,2339 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>水啦！期末評語工坊｜學生自評與老師後台系統</title>
+  <script>
+    // LINE in-app browser auto-redirect to external browser for smooth downloads & localStorage
+    (function () {
+      try {
+        if (/Line\//i.test(navigator.userAgent) && !/[?&]openExternalBrowser=1/.test(location.search)) {
+          var sep = location.search ? '&' : '?';
+          var nextUrl = location.pathname + location.search + sep + 'openExternalBrowser=1' + location.hash;
+          history.replaceState(null, '', nextUrl);
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --paper-bg: #FFFBF4;
+      --ink: #1E293B;
+    }
+    body {
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Inter", system-ui, -apple-system, sans-serif;
+      background-color: var(--paper-bg);
+      color: var(--ink);
+      background-image: radial-gradient(#FDE68A 0.75px, transparent 0.75px);
+      background-size: 22px 22px;
+    }
+    .star-btn {
+      transition: transform 0.14s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .star-btn:hover {
+      transform: translateY(-1px) scale(1.04);
+    }
+    .anime-chip {
+      transition: all 0.15s ease;
+    }
+    .anime-chip:hover {
+      transform: translateY(-1px);
+    }
+    .toast-enter {
+      animation: toastSlide 0.25s ease-out forwards;
+    }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .pop-in {
+      animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #FEF3C7; }
+    ::-webkit-scrollbar-thumb { background: #D97706; border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-amber-200 shadow-sm">
+    <div class="max-w-6xl mx-auto px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <h1 class="text-base sm:text-xl font-bold text-slate-800 tracking-tight truncate" id="headerTitle">水啦！期末評語工坊</h1>
+            <span class="text-[11px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 shrink-0" id="headerSemBadge">三年級上學期</span>
+          </div>
+          <p class="text-[11px] text-slate-500 hidden sm:block">學生自評保密送出 × 老師後台自動按座號彙整（200字以內）</p>
+        </div>
+      </div>
+
+      <!-- Right Header Controls -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- Semester Switcher (shown in teacher mode, or non-locked student view) -->
+        <div id="semesterSwitcher" class="flex items-center gap-0.5 bg-amber-50 p-1 rounded-xl border border-amber-200" role="group" aria-label="學期切換">
+          <button type="button" data-sem="3a" class="sem-btn px-2 sm:px-2.5 py-1 text-xs font-bold rounded-lg transition">三上</button>
+          <button type="button" data-sem="3b" class="sem-btn px-2 sm:px-2.5 py-1 text-xs font-bold rounded-lg transition">三下</button>
+          <button type="button" data-sem="4a" class="sem-btn px-2 sm:px-2.5 py-1 text-xs font-bold rounded-lg transition">四上</button>
+          <button type="button" data-sem="4b" class="sem-btn px-2 sm:px-2.5 py-1 text-xs font-bold rounded-lg transition">四下</button>
+        </div>
+
+        <!-- Teacher Unlock / Lock Button -->
+        <button type="button" id="teacherAuthBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition shrink-0">
+          <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+          <span id="teacherAuthLabel">老師後台</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Teacher Navigation Bar (ONLY visible when Teacher Backend is unlocked) -->
+    <div id="teacherNavBar" class="hidden max-w-6xl mx-auto px-3 sm:px-4 border-t border-amber-100 bg-amber-50/40">
+      <div class="flex items-center justify-between gap-2 py-1.5 flex-wrap">
+        <nav class="flex items-center gap-1 flex-wrap" aria-label="老師後台功能">
+          <button type="button" id="tabStudent" class="nav-tab flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition">
+            <i data-lucide="pencil-line" class="w-3.5 h-3.5"></i>
+            <span>學生填寫頁</span>
+          </button>
+          <button type="button" id="tabTeacher" class="nav-tab flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition">
+            <i data-lucide="wand-sparkles" class="w-3.5 h-3.5"></i>
+            <span>評語微調</span>
+          </button>
+          <button type="button" id="tabRoster" class="nav-tab flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>座號總表與下載</span>
+            <span id="rosterCountBadge" class="ml-0.5 px-1.5 py-0.5 text-[11px] rounded-full bg-amber-200 text-amber-900">0</span>
+          </button>
+        </nav>
+
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="openShareQrBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition">
+            <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+            <span>學生連結 / QR</span>
+          </button>
+          <button type="button" id="openSettingsBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-amber-50 text-slate-700 text-xs font-semibold transition">
+            <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">設定</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-4 py-5">
+    <!-- Class Poem Banner -->
+    <section class="mb-5 rounded-2xl bg-gradient-to-r from-amber-50 via-orange-50 to-rose-50 border border-amber-200/80 p-3.5 sm:p-4 shadow-sm">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+        <div class="flex items-start gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-white border border-amber-200 flex items-center justify-center text-amber-600 shrink-0 mt-0.5">
+            <i data-lucide="scroll-text" class="w-4 h-4"></i>
+          </div>
+          <div class="space-y-1">
+            <div class="text-xs font-bold text-amber-800">306 班詩期許</div>
+            <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 text-xs sm:text-sm">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-bold text-[11px]">男孩</span>
+                <span class="font-bold text-slate-800" id="bannerBoyPoem">喬柏威彥與聰睿</span>
+                <span class="text-xs text-slate-600" id="bannerBoyDesc">（氣宇軒昂、才德出眾、聰明睿智）</span>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[11px]">女孩</span>
+                <span class="font-bold text-slate-800" id="bannerGirlPoem">蘭芷婷潔又新穎</span>
+                <span class="text-xs text-slate-600" id="bannerGirlDesc">（品格高潔、才華出眾、創新聰穎）</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="text-xs text-slate-600 bg-white/80 px-3 py-1.5 rounded-xl border border-amber-200/60 shrink-0">
+          <span class="font-semibold text-amber-800" id="semToneLabel">三上定位：</span>
+          <span id="semToneDesc">初次相聚一學期的細膩觀察與正向奠基</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 1: STUDENT SELF-ASSESSMENT ==================== -->
+    <section id="viewStudent" class="space-y-5">
+      <!-- Surprise Confirmation Screen (Shown after student submits — NEVER reveals generated comment!) -->
+      <div id="studentSuccessCard" class="hidden pop-in max-w-xl mx-auto bg-white rounded-3xl border-2 border-amber-300 shadow-lg p-6 sm:p-8 text-center space-y-5">
+        <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center mx-auto shadow-md text-3xl">
+          🎉
+        </div>
+        <div class="space-y-2">
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800">感謝你的填寫！老師已經收到囉！</h2>
+          <p class="text-sm text-slate-600 leading-relaxed" id="successDetailText">
+            蔡老師會結合你的自評與最喜歡的動漫角色，為你秘密準備一段獨一無二的驚喜評語，等期末發成績單時再一起揭曉喔！
+          </p>
+        </div>
+        <div id="successSyncBadge" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          <span>已自動傳送給老師後台</span>
+        </div>
+        <p class="text-xs text-slate-500 bg-amber-50/70 rounded-xl py-2.5 px-4 border border-amber-200/70">
+          ✨ 你已經完成期末自評，現在可以直接關閉網頁囉！
+        </p>
+        <div class="pt-1">
+          <button type="button" id="nextStudentBtn" class="text-xs text-slate-400 hover:text-amber-700 underline transition">
+            若有多人共用同一台平板／電腦，點此返回填寫下一份
+          </button>
+        </div>
+      </div>
+
+      <!-- Student Form Container -->
+      <div id="studentFormContainer" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left: Basic Info + Anime Character -->
+        <div class="lg:col-span-5 space-y-5">
+          <!-- Step 1: Student Identity -->
+          <div class="bg-white rounded-2xl border border-amber-200/80 shadow-sm p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-amber-500 text-white text-xs font-bold flex items-center justify-center">1</span>
+                <span>基本資料</span>
+              </h2>
+              <button type="button" id="resetStudentFormBtn" class="text-xs text-slate-500 hover:text-amber-700 underline">清空重填</button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3">
+              <div>
+                <label for="stuSeat" class="block text-xs font-semibold text-slate-600 mb-1">座號</label>
+                <input type="number" id="stuSeat" min="1" max="40" placeholder="1~28" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm font-semibold" />
+              </div>
+              <div class="col-span-2">
+                <label for="stuName" class="block text-xs font-semibold text-slate-600 mb-1">姓名</label>
+                <input type="text" id="stuName" maxlength="12" placeholder="請輸入你的名字" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm font-semibold" />
+              </div>
+            </div>
+
+            <div>
+              <span class="block text-xs font-semibold text-slate-600 mb-1.5">性別（座號 1-15 自動選男、16-28 女）</span>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" id="genderBoyBtn" class="gender-btn flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border-2 text-xs sm:text-sm font-bold transition">
+                  <span>👦</span>
+                  <span>男生・喬柏威彥</span>
+                </button>
+                <button type="button" id="genderGirlBtn" class="gender-btn flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border-2 text-xs sm:text-sm font-bold transition">
+                  <span>👧</span>
+                  <span>女生・蘭芷婷潔</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 2: Favorite Anime Characters (Multi-Select + Custom) -->
+          <div class="bg-white rounded-2xl border border-amber-200/80 shadow-sm p-4 sm:p-5 space-y-4">
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-amber-500 text-white text-xs font-bold flex items-center justify-center">2</span>
+              <span>我最喜歡的日本動漫角色（可複選）</span>
+            </h2>
+            <p class="text-xs text-slate-500">可以點選多個角色，也可以自己輸入兩個以上；選錯直接再點一下或按「×」就能刪除喔！</p>
+
+            <!-- Boy & Girl Grouped Preset Chips -->
+            <div class="space-y-2.5">
+              <div>
+                <div class="text-[11px] font-bold text-sky-800 mb-1.5">👦 男生熱門（點選可複選／取消）</div>
+                <div id="animeBoyChipGrid" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <div>
+                <div class="text-[11px] font-bold text-rose-800 mb-1.5">👧 女生熱門（點選可複選／取消）</div>
+                <div id="animeGirlChipGrid" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+
+            <!-- Selected Characters Pills -->
+            <div class="rounded-xl bg-amber-50/70 border border-amber-200/80 p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-amber-900">已選角色（點 × 可刪除）</span>
+                <button type="button" id="clearAnimesBtn" class="text-[11px] text-slate-500 hover:text-rose-600 underline">全部清除</button>
+              </div>
+              <div id="selectedAnimesBox" class="flex flex-wrap gap-1.5 min-h-[26px]"></div>
+              <div class="flex gap-1.5 pt-1">
+                <input type="text" id="stuAnimeCustom" maxlength="40" placeholder="自行輸入其他角色（可用、隔開輸入多個）" class="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-slate-300 bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-xs sm:text-sm" />
+                <button type="button" id="addCustomAnimeBtn" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shrink-0 transition">+ 新增</button>
+              </div>
+            </div>
+
+            <!-- Multi-Select Character Traits -->
+            <div class="space-y-2 pt-1">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-700">欣賞這些角色的什麼特質？（可複選，點 × 或再點一次可刪除）</span>
+                <button type="button" id="clearTraitsBtn" class="text-[11px] text-slate-500 hover:text-rose-600 underline shrink-0 ml-2">清除</button>
+              </div>
+              <div class="flex flex-wrap gap-1.5" id="traitQuickTags"></div>
+              <div id="selectedTraitsBox" class="flex flex-wrap gap-1.5 pt-0.5"></div>
+              <div class="flex gap-1.5">
+                <input type="text" id="stuTraitCustom" maxlength="30" placeholder="自己輸入特質（可選填）" class="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-xs sm:text-sm" />
+                <button type="button" id="addCustomTraitBtn" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold shrink-0 transition">+ 新增</button>
+              </div>
+            </div>
+
+            <div>
+              <label for="stuNote" class="block text-xs font-semibold text-slate-600 mb-1">這學期最開心或想加油的一句話（選填）</label>
+              <input type="text" id="stuNote" maxlength="40" placeholder="例如：我學會了好多新國字、我想讓字寫得更工整" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: 9 Self-Assessment Indicators -->
+        <div class="lg:col-span-7 space-y-5">
+          <div class="bg-white rounded-2xl border border-amber-200/80 shadow-sm p-4 sm:p-5 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-amber-500 text-white text-xs font-bold flex items-center justify-center">3</span>
+                <span>期末品格與學習自評</span>
+              </h2>
+              <span class="text-xs text-slate-500">1分：需多努力 ～ 5分：非常優秀</span>
+            </div>
+
+            <!-- Group A -->
+            <div class="space-y-2.5">
+              <div class="flex items-center gap-2 text-xs font-bold text-amber-800 bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-200/70">
+                <i data-lucide="award" class="w-4 h-4"></i>
+                <span>一、學習態度與班級工作敬業精神（3項）</span>
+              </div>
+              <div id="coreIndicatorsList" class="space-y-2.5"></div>
+            </div>
+
+            <!-- Group B -->
+            <div class="space-y-2.5">
+              <div class="flex items-center gap-2 text-xs font-bold text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200/70">
+                <i data-lucide="heart-handshake" class="w-4 h-4"></i>
+                <span>二、日常生活六大行為指標（6項）</span>
+              </div>
+              <div id="dailyIndicatorsList" class="space-y-2.5"></div>
+            </div>
+
+            <!-- Single Clean Submit Action (No share code, no comment spoiler!) -->
+            <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="text-xs text-slate-500">
+                本次自評平均：<span id="stuAvgScore" class="font-bold text-amber-700 text-sm">4.0</span> 分（送出後由老師秘密撰寫驚喜評語）
+              </div>
+              <button type="button" id="submitStudentBtn" class="w-full sm:w-auto px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-sm sm:text-base font-bold shadow-md flex items-center justify-center gap-2 transition">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span id="submitBtnLabel">送出我的期末自評 ✨</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: TEACHER REVIEW & CALIBRATION ==================== -->
+    <section id="viewTeacher" class="hidden space-y-4">
+      <!-- Cloud Sync Status Bar -->
+      <div class="bg-white rounded-2xl border border-sky-200 shadow-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 text-xs sm:text-sm">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" id="syncDot"></span>
+          <span class="font-bold text-slate-800">雲端教室自動收件</span>
+          <span class="text-xs px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 font-mono font-semibold" id="roomCodeBadge">ymps306</span>
+          <span class="text-xs text-slate-500" id="syncStatusText">等待同步</span>
+        </div>
+        <button type="button" id="syncNowBtn" class="px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+          <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+          <span>立即同步最新學生自評</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left: Student Selector Sidebar (Auto-sorted by Seat) -->
+        <div class="lg:col-span-4 space-y-4">
+          <div class="bg-white rounded-2xl border border-amber-200/80 shadow-sm p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                <i data-lucide="list-ordered" class="w-4 h-4 text-amber-600"></i>
+                <span>依座號排列名單</span>
+              </h2>
+              <button type="button" id="newFromTeacherBtn" class="text-xs px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold transition">+ 代填一位</button>
+            </div>
+            <div id="teacherStudentList" class="space-y-1.5 max-h-[500px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
+        <!-- Right: Active Student Calibration + Comment Editor -->
+        <div class="lg:col-span-8 space-y-4">
+          <div id="teacherEmptyState" class="hidden bg-white rounded-2xl border border-amber-200 p-10 text-center space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">
+              <i data-lucide="user-plus" class="w-6 h-6"></i>
+            </div>
+            <p class="text-slate-700 font-bold">目前這個學期還沒有學生自評資料</p>
+            <p class="text-xs text-slate-500">請點右上角「學生連結 / QR」讓孩子用平板填寫，或按「立即同步最新學生自評」。</p>
+            <button type="button" id="goToStudentTabBtn" class="px-4 py-2 rounded-xl bg-amber-500 text-white text-sm font-bold hover:bg-amber-600 transition">前往學生填寫頁</button>
+          </div>
+
+          <div id="teacherEditorPanel" class="space-y-4">
+            <!-- Student Summary Card -->
+            <div class="bg-white rounded-2xl border border-amber-200/80 shadow-sm p-4 sm:p-5 space-y-4">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <div id="tAvatar" class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl font-bold shadow-sm">👦</div>
+                  <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span id="tSeatBadge" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-bold">1號</span>
+                      <h2 id="tName" class="text-lg font-bold text-slate-800">王小明</h2>
+                      <span id="tGenderBadge" class="px-2 py-0.5 rounded-full text-xs font-bold">喬柏威彥與聰睿</span>
+                    </div>
+                    <div class="text-xs text-slate-600 mt-1 flex flex-wrap items-center gap-1.5">
+                      <span>動漫角色：<strong id="tAnime" class="text-amber-700">哆啦A夢</strong></span>
+                      <span>・</span>
+                      <span id="tAnimeTrait" class="text-slate-500">熱心助人又充滿創意</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button type="button" id="editInStudentTabBtn" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">修改資料</button>
+                  <button type="button" id="deleteStudentBtn" class="px-2.5 py-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-xs font-semibold text-rose-600 transition">刪除</button>
+                </div>
+              </div>
+
+              <!-- Cross-semester history badge -->
+              <div id="tHistoryBox" class="hidden rounded-xl bg-indigo-50/80 border border-indigo-200 px-3.5 py-2.5 text-xs text-indigo-900"></div>
+
+              <!-- Quick Rating Calibration Pills -->
+              <div class="space-y-2">
+                <div class="flex items-center justify-between flex-wrap gap-1">
+                  <span class="text-xs font-bold text-slate-600">老師微調分數（點擊星等即可校準並即時重寫評語）</span>
+                  <span class="text-[11px] text-slate-400">綠＝強項｜橘＝建議鼓勵改進</span>
+                </div>
+                <div id="tRatingsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+              </div>
+
+              <!-- Student Note & Teacher Note -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div class="rounded-xl bg-amber-50/70 border border-amber-200/70 px-3 py-2">
+                  <div class="text-[11px] font-bold text-amber-800 mb-0.5">學生自述</div>
+                  <div id="tStudentNote" class="text-xs text-slate-700">（無補充）</div>
+                </div>
+                <div>
+                  <label for="tTeacherNote" class="block text-[11px] font-bold text-slate-600 mb-1">老師補充觀察（輸入後按「換個寫法」融入）</label>
+                  <input type="text" id="tTeacherNote" maxlength="30" placeholder="例如：擔任排長盡責、朗讀聲音宏亮" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Generated Comment Box -->
+            <div class="bg-white rounded-2xl border-2 border-amber-300 shadow-sm p-4 sm:p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-base font-bold text-slate-800 flex items-center gap-1.5">
+                    <i data-lucide="message-square-heart" class="w-5 h-5 text-amber-600"></i>
+                    <span>專屬期末評語（學生看不到）</span>
+                  </h3>
+                  <span id="charCountBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">0 / 200 字</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" id="shuffleCommentBtn" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold flex items-center gap-1 transition">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                    <span>換個寫法</span>
+                  </button>
+                  <button type="button" id="trimCommentBtn" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">精簡至200字內</button>
+                </div>
+              </div>
+
+              <textarea id="tCommentTextarea" rows="5" class="w-full p-3.5 rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm leading-relaxed text-slate-800 bg-amber-50/20"></textarea>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" id="copyCommentBtn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    <span>複製此篇評語</span>
+                  </button>
+                  <button type="button" id="copyAiPromptBtn" class="px-3.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-semibold flex items-center gap-1.5 transition">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span>複製 AI 進階潤飾指令</span>
+                  </button>
+                </div>
+                <span class="text-xs text-emerald-700 font-medium">已自動儲存</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: CLASS ROSTER & DIRECT DOWNLOADS ==================== -->
+    <section id="viewRoster" class="hidden space-y-5">
+      <!-- Download & Copy Action Hub (Mobile + PC Friendly) -->
+      <div class="bg-white rounded-2xl border-2 border-emerald-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2" id="rosterHeading">
+              <i data-lucide="folder-down" class="w-5 h-5 text-emerald-600"></i>
+              <span>三年級上學期・全班座號評語彙整與下載</span>
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">系統已自動依「座號 1 → 28」排序，手機與電腦皆可直接下載檔案或一鍵複製貼入校務系統。</p>
+          </div>
+          <button type="button" id="rosterSyncBtn" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+            <span>同步最新學生自評</span>
+          </button>
+        </div>
+
+        <!-- Primary Download & Copy Buttons Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <button type="button" id="exportSchoolCsvBtn" class="p-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-left shadow-sm transition flex items-start gap-2.5">
+            <i data-lucide="file-spreadsheet" class="w-5 h-5 shrink-0 mt-0.5"></i>
+            <div>
+              <div class="text-xs sm:text-sm font-bold">下載校務系統 CSV</div>
+              <div class="text-[11px] text-emerald-100">座號・姓名・評語（Excel直開）</div>
+            </div>
+          </button>
+
+          <button type="button" id="exportTxtBtn" class="p-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-left shadow-sm transition flex items-start gap-2.5">
+            <i data-lucide="file-text" class="w-5 h-5 shrink-0 mt-0.5"></i>
+            <div>
+              <div class="text-xs sm:text-sm font-bold">下載純文字檔 (.txt)</div>
+              <div class="text-[11px] text-amber-100">依座號條列，手機電腦好開啟</div>
+            </div>
+          </button>
+
+          <button type="button" id="copyPureColumnBtn" class="p-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-left shadow-sm transition flex items-start gap-2.5">
+            <i data-lucide="clipboard-check" class="w-5 h-5 shrink-0 mt-0.5"></i>
+            <div>
+              <div class="text-xs sm:text-sm font-bold">一鍵複製純評語（逐行）</div>
+              <div class="text-[11px] text-indigo-100">依座號排列，直接整欄貼上</div>
+            </div>
+          </button>
+
+          <button type="button" id="copyAllCommentsBtn" class="p-3 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-left transition flex items-start gap-2.5">
+            <i data-lucide="clipboard-list" class="w-5 h-5 shrink-0 mt-0.5 text-slate-600"></i>
+            <div>
+              <div class="text-xs sm:text-sm font-bold">複製含座號姓名全文</div>
+              <div class="text-[11px] text-slate-500">方便貼到 Word 或記事本</div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Secondary Utilities Row -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="exportFullCsvBtn" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1 transition">
+              <i data-lucide="table" class="w-3.5 h-3.5"></i>
+              <span>下載完整含指標分數 CSV</span>
+            </button>
+            <button type="button" id="batchRegenBtn" class="px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-semibold flex items-center gap-1 transition">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>全班重整不重複句型</span>
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="exportJsonBtn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold flex items-center gap-1 transition">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>備份4學期 JSON</span>
+            </button>
+            <label class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1 cursor-pointer transition">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>還原 JSON</span>
+              <input type="file" id="importJsonFile" accept=".json" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="bg-amber-50/70 rounded-xl p-3 border border-amber-200/70 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3 flex-1 min-w-[200px]">
+            <span class="text-xs font-bold text-amber-900 whitespace-nowrap" id="progressText">已完成 0 / 28 位</span>
+            <div class="flex-1 h-2.5 bg-white rounded-full overflow-hidden border border-amber-200">
+              <div id="progressBar" class="h-full bg-gradient-to-r from-amber-500 to-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+          <button type="button" id="clearSamplesBtn" class="text-xs text-rose-600 hover:text-rose-800 font-semibold underline">清除範例資料</button>
+        </div>
+
+        <!-- Roster Table -->
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <th class="py-2.5 px-3 font-bold w-14">座號</th>
+                <th class="py-2.5 px-3 font-bold w-24">姓名</th>
+                <th class="py-2.5 px-3 font-bold w-24">喜愛角色</th>
+                <th class="py-2.5 px-3 font-bold">期末評語（200字內）</th>
+                <th class="py-2.5 px-3 font-bold w-16 text-center">字數</th>
+                <th class="py-2.5 px-3 font-bold w-24 text-center">操作</th>
+              </tr>
+            </thead>
+            <tbody id="rosterTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Subtle Footer (Allows teacher unlock even in pure student link mode) -->
+  <footer class="max-w-6xl w-full mx-auto px-4 py-4 flex items-center justify-between text-[11px] text-slate-400">
+    <span>306・406 班級期末評語工坊（兩年四學期通用版）</span>
+    <button type="button" id="footerTeacherBtn" class="hover:text-amber-700 underline">老師後台入口</button>
+  </footer>
+
+  <!-- Teacher PIN Modal -->
+  <div id="pinModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-amber-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+          <i data-lucide="shield-check" class="w-5 h-5 text-amber-600"></i>
+          <span>進入老師後台</span>
+        </h3>
+        <button type="button" id="closePinBtn" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500">為了讓學生填寫時看不到評語、保留期末驚喜，老師後台設有密碼保護。（預設密碼：<strong class="text-amber-700">306</strong>，可在設定中修改）</p>
+      <div>
+        <label for="pinInput" class="block text-xs font-bold text-slate-600 mb-1">請輸入老師密碼</label>
+        <input type="password" id="pinInput" inputmode="numeric" maxlength="12" placeholder="輸入密碼（預設 306）" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm font-bold tracking-widest" />
+        <p id="pinErrorMsg" class="hidden text-xs text-rose-600 font-semibold mt-1.5">密碼不正確，請再試一次</p>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" id="cancelPinBtn" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">取消</button>
+        <button type="button" id="confirmPinBtn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">解鎖進入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Student Link & QR Code Modal -->
+  <div id="qrModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-sky-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+          <i data-lucide="qr-code" class="w-5 h-5 text-sky-600"></i>
+          <span>學生專屬填寫連結與 QR Code</span>
+        </h3>
+        <button type="button" id="closeQrBtn" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        讓學生用教室平板掃描下方 QR Code 或點擊連結，會直接進入<strong>「純學生自評畫面」</strong>（看不到評語與後台），送出後自動同步到您的後台座號總表！
+      </p>
+      <div class="flex flex-col items-center justify-center p-4 bg-sky-50/60 rounded-2xl border border-sky-200 space-y-2">
+        <div id="qrCodeCanvas" class="bg-white p-3 rounded-xl shadow-xs"></div>
+        <div class="text-xs font-bold text-sky-900" id="qrRoomLabel">雲端教室代碼：ymps306</div>
+      </div>
+      <div class="space-y-2">
+        <input type="text" id="studentShareUrlInput" readonly class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono text-slate-600" />
+        <div class="flex gap-2">
+          <button type="button" id="copyStudentLinkBtn" class="flex-1 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="link" class="w-3.5 h-3.5"></i>
+            <span>複製學生填寫連結（支援 LINE 開啟）</span>
+          </button>
+        </div>
+      </div>
+      <p class="text-[11px] text-amber-700 bg-amber-50 px-3 py-2 rounded-xl border border-amber-200">
+        小提醒：請將本網頁部署到 GitHub Pages 後再分享連結，學生用平板掃描即可即時同步到老師手機與電腦！
+      </p>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-amber-200 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-800">班級、雲端教室與密碼設定</h3>
+        <button type="button" id="closeSettingsBtn" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-sm">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="setClassName" class="block text-xs font-bold text-slate-600 mb-1">班級名稱</label>
+            <input type="text" id="setClassName" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label for="setClassSize" class="block text-xs font-bold text-slate-600 mb-1">全班人數</label>
+            <input type="number" id="setClassSize" min="1" max="45" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="setRoomId" class="block text-xs font-bold text-slate-600 mb-1">雲端教室代碼（英文數字）</label>
+            <input type="text" id="setRoomId" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono" />
+          </div>
+          <div>
+            <label for="setTeacherPin" class="block text-xs font-bold text-slate-600 mb-1">老師後台密碼</label>
+            <input type="text" id="setTeacherPin" maxlength="12" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono" />
+          </div>
+        </div>
+        <div>
+          <label for="setBoyPoem" class="block text-xs font-bold text-slate-600 mb-1">男生班詩句</label>
+          <input type="text" id="setBoyPoem" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div>
+          <label for="setBoyDesc" class="block text-xs font-bold text-slate-600 mb-1">男生班詩意涵</label>
+          <input type="text" id="setBoyDesc" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div>
+          <label for="setGirlPoem" class="block text-xs font-bold text-slate-600 mb-1">女生班詩句</label>
+          <input type="text" id="setGirlPoem" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div>
+          <label for="setGirlDesc" class="block text-xs font-bold text-slate-600 mb-1">女生班詩意涵</label>
+          <input type="text" id="setGirlDesc" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="cancelSettingsBtn" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">取消</button>
+        <button type="button" id="saveSettingsBtn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">儲存設定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    // ==================== CONFIGURATION & KNOWLEDGE BASE ====================
+    const STORAGE_KEY = 'ymps_306_406_comment_studio_v2';
+    const NTFY_PREFIX = 'ymps306_eval_';
+
+    const SEMESTERS = {
+      '3a': {
+        code: '3a',
+        short: '三上',
+        label: '三年級上學期',
+        toneTitle: '三上定位：',
+        toneDesc: '初次相聚一學期的細膩觀察與正向奠基',
+        openings: [
+          '這學期剛相聚，老師常在你身上看見如{anime}般{trait}的特質！',
+          '升上三年級與你相處一學期，你就像{anime}一樣{trait}，讓老師印象深刻。',
+          '剛同班一學期，老師發覺你散發著像{anime}般{trait}的迷人光采！'
+        ],
+        closingsBoy: [
+          '期許你如班詩「{poem}」所盼，涵養{desc}的風範，下學期更上一層樓！',
+          '願你朝班詩「{poem}」邁進，展現{desc}的氣度，老師陪你一起成長！',
+          '期待你實踐班詩「{poem}」，日益{desc}，在三下綻放更亮眼的表現！'
+        ],
+        closingsGirl: [
+          '期許你如班詩「{poem}」所盼，綻放{desc}的光采，下學期更上一層樓！',
+          '願你朝班詩「{poem}」邁進，涵養{desc}的氣質，老師陪你一起發光！',
+          '期待你實踐班詩「{poem}」，日益{desc}，在三下展現更亮眼的自己！'
+        ]
+      },
+      '3b': {
+        code: '3b',
+        short: '三下',
+        label: '三年級下學期',
+        toneTitle: '三下定位：',
+        toneDesc: '三年級一整年的穩健成長與迎接四年級',
+        openings: [
+          '這學期一路走來，你愈發展現出像{anime}般{trait}的成長模樣！',
+          '三年級下學期，老師欣喜看見你如{anime}般{trait}，比上學期更加穩健。',
+          '經過一整年相處，你就像{anime}一樣{trait}，是班上不可或缺的好夥伴！'
+        ],
+        closingsBoy: [
+          '期許你延續班詩「{poem}」精神，培養{desc}的品格，自信迎接四年級！',
+          '願你懷抱班詩「{poem}」的期盼，展現{desc}的風采，在四年級大放異彩！',
+          '祝福你朝班詩「{poem}」前進，成為{desc}的陽光少年，升上四年級更棒！'
+        ],
+        closingsGirl: [
+          '期許你延續班詩「{poem}」精神，綻放{desc}的魅力，自信迎接四年級！',
+          '願你懷抱班詩「{poem}」的期盼，展現{desc}的氣質，在四年級大放異彩！',
+          '祝福你朝班詩「{poem}」前進，成為{desc}的閃亮女孩，升上四年級更棒！'
+        ]
+      },
+      '4a': {
+        code: '4a',
+        short: '四上',
+        label: '四年級上學期',
+        toneTitle: '四上定位：',
+        toneDesc: '邁入四年級的自律成熟與進階挑戰',
+        openings: [
+          '升上四年級的這學期，你如{anime}般{trait}，展現出更成熟的氣度！',
+          '四上這學期，老師看見你帶著如{anime}般{trait}的能量，持續進步。',
+          '邁入四年級後，你就像{anime}一樣{trait}，在班上更加懂事可靠！'
+        ],
+        closingsBoy: [
+          '期許你深化班詩「{poem}」的內涵，展現{desc}的實力，四下再創佳績！',
+          '願你實踐班詩「{poem}」，持續涵養{desc}的風範，讓四年級更加精采！',
+          '期待你如班詩「{poem}」所期，益發{desc}，在下學期勇敢突破自我！'
+        ],
+        closingsGirl: [
+          '期許你深化班詩「{poem}」的內涵，綻放{desc}的才華，四下再創佳績！',
+          '願你實踐班詩「{poem}」，持續涵養{desc}的氣質，讓四年級更加精采！',
+          '期待你如班詩「{poem}」所期，益發{desc}，在下學期勇敢突破自我！'
+        ]
+      },
+      '4b': {
+        code: '4b',
+        short: '四下',
+        label: '四年級下學期',
+        toneTitle: '四下定位：',
+        toneDesc: '兩年師生相伴的豐收肯定與高年級祝福',
+        openings: [
+          '兩年相伴來到尾聲，你如{anime}般{trait}的成長，讓老師倍感驕傲！',
+          '回顧三、四年級的點滴，你就像{anime}一樣{trait}，已蛻變得更茁壯。',
+          '四年級畫下句點，老師永遠記得你如{anime}般{trait}的亮眼身影！'
+        ],
+        closingsBoy: [
+          '祝福你帶著班詩「{poem}」的祝福，永保{desc}的初心，昂首邁向高年級！',
+          '願班詩「{poem}」陪伴你前行，展現{desc}的風采，在高年級閃耀無限可能！',
+          '期許你牢記班詩「{poem}」，成為{desc}的好青年，勇敢展開高年級新旅程！'
+        ],
+        closingsGirl: [
+          '祝福你帶著班詩「{poem}」的祝福，永保{desc}的初心，自信邁向高年級！',
+          '願班詩「{poem}」陪伴你前行，綻放{desc}的光采，在高年級閃耀無限可能！',
+          '期許你牢記班詩「{poem}」，成為{desc}的好女孩，勇敢展開高年級新旅程！'
+        ]
+      }
+    };
+
+    const INDICATORS = [
+      {
+        key: 'learning',
+        group: 'core',
+        label: '學習態度',
+        hint: '上課專心、作業用心、樂於思考發問',
+        praise: [
+          '上課專注投入且學習態度積極',
+          '面對課業態度認真踏實、勇於思考',
+          '課堂表現專心用心，展現良好學習態度'
+        ],
+        improve: [
+          '若上課更能專注傾聽並細心檢查作業，進步會更明顯',
+          '期盼課堂上更專注投入、主動思考，學習定能事半功倍',
+          '建議練習專心聽講並養成複習習慣，實力會更加穩固'
+        ]
+      },
+      {
+        key: 'service',
+        group: 'core',
+        label: '服務工作敬業精神',
+        hint: '班級幹部、小老師或各項服務認真負責',
+        praise: [
+          '擔任班級服務工作盡心盡力、深具責任感',
+          '執行服務任務敬業踏實，是老師得力的小幫手',
+          '對班級服務工作認真負責、主動付出'
+        ],
+        improve: [
+          '擔任服務工作時若能多一分主動與細心，會更令人信賴',
+          '期盼在班級服務上更主動積極，體驗助人與擔當的成就感',
+          '若能更確實完成分派的服務任務，責任感將會大大提升'
+        ]
+      },
+      {
+        key: 'cleaning',
+        group: 'core',
+        label: '整潔工作敬業精神',
+        hint: '打掃時間認真不偷懶、把掃區打理乾淨',
+        praise: [
+          '打掃工作認真敬業，總是把掃區整理得乾乾淨淨',
+          '整潔工作踏實不馬虎，展現高度敬業精神',
+          '掃地時間總是投入負責，默默維護班級整潔'
+        ],
+        improve: [
+          '打掃時間若能更專心投入、確實完成掃區任務，會更棒喔',
+          '期盼整潔工作時多些耐心與細心，一起守護清爽教室',
+          '建議在打掃時更專注不嬉鬧，展現負責任的好表現'
+        ]
+      },
+      {
+        key: 'tidy',
+        group: 'daily',
+        label: '愛整潔',
+        hint: '抽屜桌面整齊、儀容乾淨清爽',
+        praise: [
+          '日常愛整潔，個人座位與抽屜常保清爽有序',
+          '生活習慣良好，時時保持環境與儀容整潔',
+          '懂得愛整潔，個人物品收納井然有序'
+        ],
+        improve: [
+          '平時多留意抽屜與桌面收納，養成愛整潔的好習慣',
+          '若能每天放學前順手整理座位，環境會更清爽舒適',
+          '建議多提醒自己整理個人物品，讓整潔成為日常習慣'
+        ]
+      },
+      {
+        key: 'order',
+        group: 'daily',
+        label: '守秩序',
+        hint: '排隊安靜、遵守班規與課堂常規',
+        praise: [
+          '平時嚴守秩序，排隊與課堂常規皆表現穩重',
+          '懂得自律守秩序，能做同學的好榜樣',
+          '遵守班規與秩序，展現良好的自我管理能力'
+        ],
+        improve: [
+          '在排隊與轉換課程時若能更沉穩守秩序，表現會更出色',
+          '期盼多練習自我提醒、遵守課堂秩序，讓大家更欣賞你',
+          '若能收斂愛說話的衝動、確實守秩序，會更有大將之風'
+        ]
+      },
+      {
+        key: 'polite',
+        group: 'daily',
+        label: '有禮貌',
+        hint: '主動問好、常說請謝謝對不起',
+        praise: [
+          '待人謙和有禮，常將請、謝謝掛在嘴邊',
+          '見人主動微笑問好，談吐有禮令人如沐春風',
+          '舉止溫文有禮，深受師長與同學喜愛'
+        ],
+        improve: [
+          '與人互動時若能更常主動問好、展現禮貌，人緣會更好',
+          '期盼多把「請、謝謝、對不起」融入日常，成為有禮好孩子',
+          '建議說話語氣更柔和有禮，能讓身邊的人感受到你的溫暖'
+        ]
+      },
+      {
+        key: 'diligent',
+        group: 'daily',
+        label: '勤學習',
+        hint: '樂於閱讀、遇到不懂願意主動求知',
+        praise: [
+          '平日勤於學習與閱讀，求知慾旺盛',
+          '具備勤學習的好習慣，總能不斷充實自我',
+          '樂於探索新知、勤奮向學，表現令人讚賞'
+        ],
+        improve: [
+          '課餘多培養閱讀與主動求知的習慣，眼界會更開闊',
+          '面對不熟悉的單元勇於發問與練習，勤學必能看見收穫',
+          '期盼多把握時間勤學習、累積知識，讓自己越來越有自信'
+        ]
+      },
+      {
+        key: 'respect',
+        group: 'daily',
+        label: '敬愛人',
+        hint: '尊重師長、友愛同學、樂於幫忙',
+        praise: [
+          '心地善良敬愛師長、友愛同儕，處處替人著想',
+          '懂得敬愛他人、熱心助人，帶給班級滿滿溫暖',
+          '尊重師長且真誠對待同學，人際互動融洽暖心'
+        ],
+        improve: [
+          '與同學相處時若能多一分同理心與傾聽，友誼會更深厚',
+          '期盼多練習站在別人角度思考，以尊重與友善溫暖夥伴',
+          '建議遇到意見不同時心平氣和溝通，更能展現敬愛人的氣度'
+        ]
+      },
+      {
+        key: 'eco',
+        group: 'daily',
+        label: '做環保',
+        hint: '做好資源回收、珍惜水電與物品',
+        praise: [
+          '用心落實資源分類與節約，是愛護地球的環保小尖兵',
+          '日常積極做環保、珍惜物資，展現公民好素養',
+          '主動做好回收與隨手關燈，環保觀念十分扎實'
+        ],
+        improve: [
+          '日常多留意資源分類與隨手節約，一起當個環保小尖兵',
+          '期盼從珍惜物品與確實分類做起，為愛護地球盡一份力',
+          '若能更確實做好垃圾分類與省水省電，環保表現會更亮眼'
+        ]
+      }
+    ];
+
+    const ANIME_PRESETS = [
+      // 男生熱門 5 個（日本動漫＋寶可夢為主，零爭議）
+      { name: '皮卡丘', group: 'boy', trait: '活力充沛且勇敢重情義' },
+      { name: '噴火龍', group: 'boy', trait: '熱情大方且勇於迎接挑戰' },
+      { name: '路卡利歐', group: 'boy', trait: '冷靜專注又富正義感' },
+      { name: '甲賀忍蛙', group: 'boy', trait: '機靈敏捷且重視團隊默契' },
+      { name: '哆啦A夢', group: 'boy', trait: '熱心助人又充滿創意點子' },
+      // 女生熱門 5 個（日本動漫＋寶可夢為主，零爭議）
+      { name: '伊布', group: 'girl', trait: '親切溫和且充滿無限潛力' },
+      { name: '仙子伊布', group: 'girl', trait: '溫柔優雅且懂得守護夥伴' },
+      { name: '新葉喵', group: 'girl', trait: '純真活潑又重感情' },
+      { name: '吉伊卡哇', group: 'girl', trait: '溫柔善良又努力不放棄' },
+      { name: '布丁狗', group: 'girl', trait: '開朗親切如陽光般溫暖' }
+    ];
+
+    const QUICK_TRAITS = ['勇敢熱血', '溫柔體貼', '聰明機靈', '樂觀開朗', '努力不懈', '創意十足', '熱心助人', '重視夥伴'];
+
+    const STRETCH_GOALS = [
+      '若能持續挑戰自我、勇於在大家面前分享想法，必定更加耀眼',
+      '期盼繼續保持這份自律與熱情，並主動帶領身邊夥伴一同進步',
+      '若能在細節處精益求精、勇於嘗試新挑戰，未來表現將無可限量'
+    ];
+
+    // ==================== STATE ====================
+    let state = {
+      activeSemester: '3a',
+      activeTab: 'student',
+      teacherUnlocked: false,
+      pureStudentLink: false,
+      studentSubmitted: false,
+      lastSubmittedInfo: null,
+      selectedStudentId: null,
+      editingStudentId: null,
+      syncStatus: '尚未同步',
+      syncing: false,
+      classSettings: {
+        className: '水啦！',
+        classSize: 28,
+        roomId: 'ymps306',
+        teacherPin: '306',
+        boyPoem: '喬柏威彥與聰睿',
+        boyPoemDesc: '氣宇軒昂、才德出眾、聰明睿智',
+        girlPoem: '蘭芷婷潔又新穎',
+        girlPoemDesc: '品格高潔、才華出眾、創新聰穎'
+      },
+      records: { '3a': [], '3b': [], '4a': [], '4b': [] }
+    };
+
+    let formDraft = createEmptyFormDraft();
+
+    function createEmptyFormDraft() {
+      const ratings = {};
+      INDICATORS.forEach(ind => { ratings[ind.key] = 4; });
+      return {
+        seat: '',
+        name: '',
+        gender: 'boy',
+        animes: [],
+        animeTraits: [],
+        studentNote: '',
+        ratings
+      };
+    }
+
+    function splitMultiText(str) {
+      return (str || '').split(/[、,，/／]+/).map(x => x.trim()).filter(Boolean);
+    }
+
+    function formatAnimeList(animesOrStr) {
+      const arr = Array.isArray(animesOrStr) ? animesOrStr.filter(Boolean) : splitMultiText(animesOrStr);
+      if (arr.length === 0) return '皮卡丘';
+      if (arr.length === 1) return arr[0];
+      if (arr.length === 2) return `${arr[0]}與${arr[1]}`;
+      return `${arr.slice(0, 2).join('、')}等角色`;
+    }
+
+    function formatTraitList(traitsOrStr, animesOrStr) {
+      const arr = Array.isArray(traitsOrStr) ? traitsOrStr.filter(Boolean) : splitMultiText(traitsOrStr);
+      if (arr.length === 1) return arr[0];
+      if (arr.length === 2) return `${arr[0]}又${arr[1]}`;
+      if (arr.length >= 3) return `${arr[0]}、${arr[1]}又${arr[2]}`;
+      const animeArr = Array.isArray(animesOrStr) ? animesOrStr : splitMultiText(animesOrStr);
+      const firstPreset = ANIME_PRESETS.find(p => animeArr.includes(p.name));
+      return firstPreset ? firstPreset.trait : '勇敢探索與正向成長';
+    }
+
+    // ==================== COMMENT GENERATOR (STRICT <= 200 CHARS) ====================
+    function generateComment(record, semCode, seedOffset = 0) {
+      const sem = SEMESTERS[semCode] || SEMESTERS['3a'];
+      const cfg = state.classSettings;
+      const seed = Math.abs((record.variantSeed || 0) + seedOffset + (Number(record.seat) || 1) * 7);
+
+      const animeName = formatAnimeList(record.anime);
+      const animeTrait = formatTraitList(record.animeTrait, record.anime);
+
+      const openTpl = sem.openings[seed % sem.openings.length];
+      const opening = openTpl
+        .replace('{anime}', animeName)
+        .replace('{trait}', animeTrait);
+
+      const scored = INDICATORS.map((ind, idx) => ({
+        ind,
+        score: Number(record.ratings?.[ind.key] ?? 4),
+        idx
+      }));
+
+      const sortedHigh = [...scored].sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return ((a.idx + seed) % 9) - ((b.idx + seed) % 9);
+      });
+
+      const top1 = sortedHigh[0];
+      let top2 = sortedHigh.find(x => x.ind.key !== top1.ind.key && x.ind.group !== top1.ind.group && x.score >= 4);
+      if (!top2) top2 = sortedHigh[1];
+
+      const p1 = top1.ind.praise[seed % top1.ind.praise.length];
+      const p2 = top2.ind.praise[(seed + 1) % top2.ind.praise.length];
+
+      const connectors = ['，同時也', '，而且', '，平時更'];
+      const praiseSentence = `${p1}${connectors[seed % connectors.length]}${p2}。`;
+
+      const sortedLow = [...scored].sort((a, b) => {
+        if (a.score !== b.score) return a.score - b.score;
+        return ((b.idx + seed) % 9) - ((a.idx + seed) % 9);
+      });
+      const low1 = sortedLow[0];
+      let growthSentence = '';
+      if (low1.score <= 3) {
+        growthSentence = low1.ind.improve[(seed + 2) % low1.ind.improve.length] + '。';
+      } else {
+        growthSentence = STRETCH_GOALS[seed % STRETCH_GOALS.length] + '。';
+      }
+
+      const tNote = (record.teacherNote || '').trim();
+      const noteClause = tNote ? `老師特別肯定你${tNote.replace(/[。！!]+$/, '')}。` : '';
+
+      const isBoy = record.gender !== 'girl';
+      const closeList = isBoy ? sem.closingsBoy : sem.closingsGirl;
+      const closeTpl = closeList[seed % closeList.length];
+      const closing = closeTpl
+        .replace('{poem}', isBoy ? cfg.boyPoem : cfg.girlPoem)
+        .replace('{desc}', isBoy ? cfg.boyPoemDesc : cfg.girlPoemDesc);
+
+      let full = opening + praiseSentence + noteClause + growthSentence + closing;
+      if (full.length <= 200) return full;
+
+      const shortPraise = `${p1}，表現值得嘉許。`;
+      full = opening + shortPraise + noteClause + growthSentence + closing;
+      if (full.length <= 200) return full;
+
+      full = opening + shortPraise + growthSentence + closing;
+      if (full.length <= 200) return full;
+
+      const compactOpen = `這學期你如${animeName}般${animeTrait}，`;
+      full = compactOpen + shortPraise + growthSentence + closing;
+      if (full.length <= 200) return full;
+
+      return trimTo200(full);
+    }
+
+    function trimTo200(text) {
+      const clean = (text || '').trim();
+      if (clean.length <= 200) return clean;
+      const sliced = clean.slice(0, 199);
+      const lastPunc = Math.max(sliced.lastIndexOf('。'), sliced.lastIndexOf('！'), sliced.lastIndexOf('，'));
+      if (lastPunc >= 140) {
+        return sliced.slice(0, lastPunc) + '！';
+      }
+      return clean.slice(0, 199) + '。';
+    }
+
+    // ==================== CLOUD SYNC (ntfy.sh ZERO-BACKEND) ====================
+    function getTopicName() {
+      const cleanRoom = (state.classSettings.roomId || 'ymps306').replace(/[^a-zA-Z0-9_-]/g, '') || 'ymps306';
+      return NTFY_PREFIX + cleanRoom;
+    }
+
+    async function pushSubmissionToCloud(record, semCode) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      try {
+        const payload = {
+          type: 'student_eval_v2',
+          sem: semCode,
+          seat: Number(record.seat),
+          name: record.name,
+          gender: record.gender,
+          anime: record.anime,
+          animeTrait: record.animeTrait || '',
+          studentNote: record.studentNote || '',
+          ratings: record.ratings,
+          submittedAt: record.updatedAt || new Date().toISOString()
+        };
+        const res = await fetch(`https://ntfy.sh/${getTopicName()}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+          body: JSON.stringify(payload),
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+        return res.ok;
+      } catch (e) {
+        clearTimeout(timer);
+        return false;
+      }
+    }
+
+    async function pullSubmissionsFromCloud(silent = false) {
+      if (state.syncing) return;
+      state.syncing = true;
+      state.syncStatus = '同步中...';
+      updateSyncUI();
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 9000);
+      try {
+        const res = await fetch(`https://ntfy.sh/${getTopicName()}/json?poll=1&since=all`, {
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = await res.text();
+        const lines = text.split('\n').filter(Boolean);
+        let mergedCount = 0;
+
+        lines.forEach(line => {
+          try {
+            const wrapper = JSON.parse(line);
+            if (!wrapper.message) return;
+            const data = JSON.parse(wrapper.message);
+            if (data.type !== 'student_eval_v2' || !data.sem || !data.seat) return;
+            if (!state.records[data.sem]) state.records[data.sem] = [];
+
+            const list = state.records[data.sem];
+            const existing = list.find(r => Number(r.seat) === Number(data.seat) && !r.isSample);
+            const incomingTime = new Date(data.submittedAt || 0).getTime();
+
+            if (existing) {
+              const existTime = new Date(existing.updatedAt || 0).getTime();
+              if (incomingTime > existTime) {
+                existing.name = data.name || existing.name;
+                existing.gender = data.gender || existing.gender;
+                existing.anime = data.anime || existing.anime;
+                existing.animeTrait = data.animeTrait || '';
+                existing.studentNote = data.studentNote || '';
+                existing.ratings = { ...existing.ratings, ...(data.ratings || {}) };
+                existing.updatedAt = data.submittedAt;
+                existing.comment = generateComment(existing, data.sem);
+                mergedCount++;
+              }
+            } else {
+              const rec = {
+                id: 'cloud_' + data.sem + '_' + data.seat + '_' + incomingTime,
+                seat: Number(data.seat),
+                name: data.name || `${data.seat}號同學`,
+                gender: data.gender === 'girl' ? 'girl' : 'boy',
+                anime: data.anime || '哆啦A夢',
+                animeTrait: data.animeTrait || '',
+                studentNote: data.studentNote || '',
+                teacherNote: '',
+                ratings: data.ratings || createEmptyFormDraft().ratings,
+                variantSeed: Number(data.seat) * 3 + 1,
+                comment: '',
+                isSample: false,
+                updatedAt: data.submittedAt || new Date().toISOString()
+              };
+              rec.comment = generateComment(rec, data.sem);
+              list.push(rec);
+              mergedCount++;
+            }
+          } catch (e) { /* skip non-json lines */ }
+        });
+
+        const nowStr = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
+        state.syncStatus = mergedCount > 0
+          ? `已於 ${nowStr} 同步（新增/更新 ${mergedCount} 筆）`
+          : `已於 ${nowStr} 連線同步（最新狀態）`;
+        saveState();
+        if (!silent) {
+          showToast(mergedCount > 0 ? `已從雲端同步 ${mergedCount} 位學生自評！` : '雲端已是最新資料', 'success');
+        }
+      } catch (e) {
+        clearTimeout(timer);
+        state.syncStatus = '離線模式（本機資料仍正常保存）';
+        if (!silent) showToast('目前無法連線雲端，已使用本機資料', 'info');
+      } finally {
+        state.syncing = false;
+        renderAll();
+      }
+    }
+
+    function updateSyncUI() {
+      const statusEl = document.getElementById('syncStatusText');
+      const roomEl = document.getElementById('roomCodeBadge');
+      const dotEl = document.getElementById('syncDot');
+      if (statusEl) statusEl.textContent = state.syncStatus;
+      if (roomEl) roomEl.textContent = state.classSettings.roomId || 'ymps306';
+      if (dotEl) {
+        dotEl.className = `w-2.5 h-2.5 rounded-full shrink-0 ${state.syncing ? 'bg-amber-400 animate-pulse' : 'bg-emerald-500'}`;
+      }
+    }
+
+    // ==================== STORAGE & URL PARAMS ====================
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.records) {
+            state.activeSemester = parsed.activeSemester || '3a';
+            state.classSettings = { ...state.classSettings, ...(parsed.classSettings || {}) };
+            state.records = { '3a': [], '3b': [], '4a': [], '4b': [], ...parsed.records };
+          }
+        }
+      } catch (e) {}
+
+      // Seed 2 helpful samples in 3a only if completely empty
+      const totalRecords = Object.values(state.records).reduce((s, arr) => s + arr.length, 0);
+      if (totalRecords === 0) {
+        const sample1 = {
+          id: 'sample_1',
+          seat: 1,
+          name: '陳宇軒（範例）',
+          gender: 'boy',
+          anime: '哆啦A夢',
+          animeTrait: '熱心助人又充滿創意',
+          ratings: { learning: 4, service: 5, cleaning: 4, tidy: 3, order: 4, polite: 5, diligent: 4, respect: 5, eco: 4 },
+          studentNote: '這學期當班級小幫手很開心，我想把抽屜整理得更整齊！',
+          teacherNote: '',
+          variantSeed: 2,
+          comment: '',
+          isSample: true,
+          updatedAt: new Date().toISOString()
+        };
+        sample1.comment = generateComment(sample1, '3a');
+
+        const sample2 = {
+          id: 'sample_2',
+          seat: 16,
+          name: '林品妍（範例）',
+          gender: 'girl',
+          anime: '吉伊卡哇',
+          animeTrait: '溫柔善良又努力堅持',
+          ratings: { learning: 5, service: 4, cleaning: 5, tidy: 5, order: 5, polite: 5, diligent: 5, respect: 4, eco: 5 },
+          studentNote: '我最喜歡閱讀課，希望下學期更有勇氣上台發表！',
+          teacherNote: '',
+          variantSeed: 5,
+          comment: '',
+          isSample: true,
+          updatedAt: new Date().toISOString()
+        };
+        sample2.comment = generateComment(sample2, '3a');
+
+        state.records['3a'] = [sample1, sample2];
+      }
+
+      // Read URL params (?mode=student&room=...&sem=...)
+      try {
+        const params = new URLSearchParams(location.search);
+        if (params.get('room')) {
+          state.classSettings.roomId = params.get('room').replace(/[^a-zA-Z0-9_-]/g, '') || 'ymps306';
+        }
+        if (params.get('sem') && SEMESTERS[params.get('sem')]) {
+          state.activeSemester = params.get('sem');
+        }
+        if (params.get('mode') === 'student') {
+          state.pureStudentLink = true;
+          state.teacherUnlocked = false;
+          state.activeTab = 'student';
+        }
+      } catch (e) {}
+
+      state.selectedStudentId = getCurrentList()[0]?.id || null;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          activeSemester: state.activeSemester,
+          classSettings: state.classSettings,
+          records: state.records
+        }));
+      } catch (e) {}
+    }
+
+    // ==================== UTILITIES ====================
+    function showToast(msg, type = 'success') {
+      const box = document.getElementById('toastBox');
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : type === 'info'
+          ? 'bg-slate-800 text-white'
+          : 'bg-emerald-600 text-white';
+      el.className = `toast-enter pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-semibold ${colors}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2600);
+    }
+
+    function copyText(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (e) {
+        showToast('複製失敗，請手動選取複製', 'error');
+      }
+      ta.remove();
+    }
+
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function getCurrentList() {
+      const list = state.records[state.activeSemester] || [];
+      return [...list].sort((a, b) => (Number(a.seat) || 99) - (Number(b.seat) || 99));
+    }
+
+    function getPastSemesterHistory(seat, name) {
+      const order = ['3a', '3b', '4a', '4b'];
+      const curIdx = order.indexOf(state.activeSemester);
+      const prev = [];
+      for (let i = 0; i < curIdx; i++) {
+        const code = order[i];
+        const found = (state.records[code] || []).find(r =>
+          (Number(r.seat) === Number(seat) && Number(seat) > 0) ||
+          (r.name && name && r.name.replace('（範例）', '') === name.replace('（範例）', ''))
+        );
+        if (found) prev.push({ sem: SEMESTERS[code].short, record: found });
+      }
+      return prev;
+    }
+
+    // ==================== RENDERING ====================
+    function renderAll() {
+      renderHeaderAndBanner();
+      renderTabs();
+      updateSyncUI();
+      if (state.activeTab === 'student' || !state.teacherUnlocked) renderStudentView();
+      if (state.teacherUnlocked && state.activeTab === 'teacher') renderTeacherView();
+      if (state.teacherUnlocked && state.activeTab === 'roster') renderRosterView();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderHeaderAndBanner() {
+      const sem = SEMESTERS[state.activeSemester];
+      const cfg = state.classSettings;
+      let displayClass = cfg.className;
+      if (displayClass === '306班' && (state.activeSemester === '4a' || state.activeSemester === '4b')) {
+        displayClass = '406班 (原306)';
+      }
+      document.getElementById('headerTitle').textContent = `${displayClass}期末評語工坊`;
+      document.getElementById('headerSemBadge').textContent = sem.label;
+      document.getElementById('bannerBoyPoem').textContent = cfg.boyPoem;
+      document.getElementById('bannerBoyDesc').textContent = `（${cfg.boyPoemDesc}）`;
+      document.getElementById('bannerGirlPoem').textContent = cfg.girlPoem;
+      document.getElementById('bannerGirlDesc').textContent = `（${cfg.girlPoemDesc}）`;
+      document.getElementById('semToneLabel').textContent = sem.toneTitle;
+      document.getElementById('semToneDesc').textContent = sem.toneDesc;
+
+      // Hide semester switcher in pure student link mode so kids stay on assigned semester
+      document.getElementById('semesterSwitcher').classList.toggle('hidden', state.pureStudentLink && !state.teacherUnlocked);
+
+      document.querySelectorAll('.sem-btn').forEach(btn => {
+        const active = btn.dataset.sem === state.activeSemester;
+        btn.className = `sem-btn px-2 sm:px-2.5 py-1 text-xs font-bold rounded-lg transition ${
+          active ? 'bg-amber-500 text-white shadow-sm' : 'text-amber-900 hover:bg-amber-100'
+        }`;
+      });
+
+      // Teacher Auth Button
+      const authBtn = document.getElementById('teacherAuthBtn');
+      const authLabel = document.getElementById('teacherAuthLabel');
+      if (state.pureStudentLink && !state.teacherUnlocked) {
+        authBtn.classList.add('hidden');
+      } else {
+        authBtn.classList.remove('hidden');
+        if (state.teacherUnlocked) {
+          authBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition shrink-0';
+          authLabel.textContent = '鎖定後台';
+        } else {
+          authBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold transition shrink-0';
+          authLabel.textContent = '老師後台';
+        }
+      }
+
+      document.getElementById('teacherNavBar').classList.toggle('hidden', !state.teacherUnlocked);
+      const count = (state.records[state.activeSemester] || []).length;
+      document.getElementById('rosterCountBadge').textContent = count;
+    }
+
+    function renderTabs() {
+      const activeKey = state.teacherUnlocked ? state.activeTab : 'student';
+      const tabs = {
+        student: { btn: 'tabStudent', view: 'viewStudent' },
+        teacher: { btn: 'tabTeacher', view: 'viewTeacher' },
+        roster: { btn: 'tabRoster', view: 'viewRoster' }
+      };
+      Object.entries(tabs).forEach(([key, ids]) => {
+        const active = activeKey === key;
+        const btn = document.getElementById(ids.btn);
+        const view = document.getElementById(ids.view);
+        btn.className = `nav-tab flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition ${
+          active ? 'bg-amber-500 text-white shadow-xs' : 'text-slate-700 hover:bg-amber-100/70'
+        }`;
+        view.classList.toggle('hidden', !active);
+      });
+    }
+
+    // ---------- VIEW 1: STUDENT ----------
+    function renderStudentView() {
+      const successCard = document.getElementById('studentSuccessCard');
+      const formBox = document.getElementById('studentFormContainer');
+
+      if (state.studentSubmitted) {
+        successCard.classList.remove('hidden');
+        formBox.classList.add('hidden');
+        const info = state.lastSubmittedInfo;
+        if (info) {
+          document.getElementById('successDetailText').textContent =
+            `${info.seat}號 ${info.name}，老師已經收到你的期末自評囉！蔡老師會結合你喜歡的「${info.anime}」與這學期的表現，為你秘密寫一段專屬驚喜評語，期末發成績單時再一起揭曉喔！`;
+          const badge = document.getElementById('successSyncBadge');
+          if (info.synced) {
+            badge.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200';
+            badge.innerHTML = '<i data-lucide="check-circle-2" class="w-4 h-4"></i><span>已自動傳送給老師後台</span>';
+          } else {
+            badge.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200';
+            badge.innerHTML = '<i data-lucide="check-circle-2" class="w-4 h-4"></i><span>已儲存於本機（待連線後同步）</span>';
+          }
+        }
+        return;
+      }
+
+      successCard.classList.add('hidden');
+      formBox.classList.remove('hidden');
+
+      document.getElementById('stuSeat').value = formDraft.seat;
+      document.getElementById('stuName').value = formDraft.name;
+      document.getElementById('stuNote').value = formDraft.studentNote;
+
+      const boyBtn = document.getElementById('genderBoyBtn');
+      const girlBtn = document.getElementById('genderGirlBtn');
+      boyBtn.className = `gender-btn flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border-2 text-xs sm:text-sm font-bold transition ${
+        formDraft.gender === 'boy'
+          ? 'border-sky-500 bg-sky-50 text-sky-900 shadow-xs'
+          : 'border-slate-200 bg-white text-slate-600 hover:border-sky-300'
+      }`;
+      girlBtn.className = `gender-btn flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border-2 text-xs sm:text-sm font-bold transition ${
+        formDraft.gender === 'girl'
+          ? 'border-rose-500 bg-rose-50 text-rose-900 shadow-xs'
+          : 'border-slate-200 bg-white text-slate-600 hover:border-rose-300'
+      }`;
+
+      // Render Boy & Girl Preset Multi-Select Chips
+      const boyGrid = document.getElementById('animeBoyChipGrid');
+      const girlGrid = document.getElementById('animeGirlChipGrid');
+      boyGrid.innerHTML = '';
+      girlGrid.innerHTML = '';
+      ANIME_PRESETS.forEach(item => {
+        const selected = formDraft.animes.includes(item.name);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isBoyItem = item.group === 'boy';
+        btn.className = `anime-chip px-2.5 py-1 rounded-full text-xs font-semibold border ${
+          selected
+            ? (isBoyItem ? 'bg-sky-600 text-white border-sky-600 shadow-xs' : 'bg-rose-500 text-white border-rose-500 shadow-xs')
+            : (isBoyItem ? 'bg-sky-50/70 text-sky-900 border-sky-200 hover:bg-sky-100' : 'bg-rose-50/70 text-rose-900 border-rose-200 hover:bg-rose-100')
+        }`;
+        btn.textContent = selected ? `✓ ${item.name}` : item.name;
+        btn.addEventListener('click', () => {
+          const idx = formDraft.animes.indexOf(item.name);
+          if (idx >= 0) formDraft.animes.splice(idx, 1);
+          else formDraft.animes.push(item.name);
+          renderStudentView();
+        });
+        (isBoyItem ? boyGrid : girlGrid).appendChild(btn);
+      });
+
+      // Render Selected Animes Removable Pills
+      const selAnimeBox = document.getElementById('selectedAnimesBox');
+      selAnimeBox.innerHTML = '';
+      if (formDraft.animes.length === 0) {
+        selAnimeBox.innerHTML = '<span class="text-xs text-slate-400">尚未選擇角色（請點選上方角色或下方自行輸入）</span>';
+      } else {
+        formDraft.animes.forEach((name, idx) => {
+          const pill = document.createElement('span');
+          pill.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500 text-white text-xs font-bold shadow-xs';
+          pill.innerHTML = `<span>${name}</span>`;
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'ml-0.5 w-4 h-4 rounded-full bg-amber-700/60 hover:bg-amber-800 flex items-center justify-center text-[11px] leading-none';
+          del.textContent = '×';
+          del.title = `刪除 ${name}`;
+          del.addEventListener('click', () => {
+            formDraft.animes.splice(idx, 1);
+            renderStudentView();
+          });
+          pill.appendChild(del);
+          selAnimeBox.appendChild(pill);
+        });
+      }
+
+      // Render Multi-Select Trait Chips
+      const traitBox = document.getElementById('traitQuickTags');
+      traitBox.innerHTML = '';
+      QUICK_TRAITS.forEach(t => {
+        const selected = formDraft.animeTraits.includes(t);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
+          selected
+            ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+            : 'bg-slate-100 hover:bg-emerald-50 text-slate-700 border-slate-200 hover:border-emerald-300'
+        }`;
+        btn.textContent = selected ? `✓ ${t}` : `+ ${t}`;
+        btn.addEventListener('click', () => {
+          const idx = formDraft.animeTraits.indexOf(t);
+          if (idx >= 0) formDraft.animeTraits.splice(idx, 1);
+          else formDraft.animeTraits.push(t);
+          renderStudentView();
+        });
+        traitBox.appendChild(btn);
+      });
+
+      // Render Selected Traits Removable Pills
+      const selTraitBox = document.getElementById('selectedTraitsBox');
+      selTraitBox.innerHTML = '';
+      if (formDraft.animeTraits.length > 0) {
+        formDraft.animeTraits.forEach((t, idx) => {
+          const pill = document.createElement('span');
+          pill.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold';
+          pill.innerHTML = `<span>${t}</span>`;
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'ml-0.5 w-4 h-4 rounded-full bg-emerald-200 hover:bg-emerald-300 text-emerald-900 flex items-center justify-center text-[11px] leading-none';
+          del.textContent = '×';
+          del.title = `刪除 ${t}`;
+          del.addEventListener('click', () => {
+            formDraft.animeTraits.splice(idx, 1);
+            renderStudentView();
+          });
+          pill.appendChild(del);
+          selTraitBox.appendChild(pill);
+        });
+      }
+
+      renderIndicatorGroup('coreIndicatorsList', INDICATORS.filter(i => i.group === 'core'));
+      renderIndicatorGroup('dailyIndicatorsList', INDICATORS.filter(i => i.group === 'daily'));
+
+      const vals = Object.values(formDraft.ratings);
+      const avg = vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) : '0.0';
+      document.getElementById('stuAvgScore').textContent = avg;
+    }
+
+    function renderIndicatorGroup(containerId, items) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      const scoreLabels = { 1: '加油', 2: '待加強', 3: '普通', 4: '很棒', 5: '超優秀' };
+
+      items.forEach(ind => {
+        const currentVal = formDraft.ratings[ind.key] || 4;
+        const row = document.createElement('div');
+        row.className = 'flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border border-slate-200/90 hover:border-amber-300 bg-slate-50/40 transition';
+
+        const left = document.createElement('div');
+        left.innerHTML = `<div class="text-sm font-bold text-slate-800">${ind.label}</div><div class="text-xs text-slate-500">${ind.hint}</div>`;
+
+        const right = document.createElement('div');
+        right.className = 'flex items-center gap-1 shrink-0';
+
+        for (let s = 1; s <= 5; s++) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const active = s <= currentVal;
+          const isExact = s === currentVal;
+          btn.className = `star-btn w-10 h-9 rounded-lg border text-xs font-bold flex items-center justify-center ${
+            isExact
+              ? 'bg-amber-500 text-white border-amber-600 shadow-xs'
+              : active
+                ? 'bg-amber-100 text-amber-800 border-amber-300'
+                : 'bg-white text-slate-400 border-slate-200 hover:border-amber-300'
+          }`;
+          btn.title = `${s}分：${scoreLabels[s]}`;
+          btn.textContent = `${s}★`;
+          btn.addEventListener('click', () => {
+            formDraft.ratings[ind.key] = s;
+            renderStudentView();
+          });
+          right.appendChild(btn);
+        }
+
+        row.appendChild(left);
+        row.appendChild(right);
+        container.appendChild(row);
+      });
+    }
+
+    // ---------- VIEW 2: TEACHER ----------
+    function renderTeacherView() {
+      const list = getCurrentList();
+      const listContainer = document.getElementById('teacherStudentList');
+      listContainer.innerHTML = '';
+
+      if (list.length === 0) {
+        document.getElementById('teacherEmptyState').classList.remove('hidden');
+        document.getElementById('teacherEditorPanel').classList.add('hidden');
+        listContainer.innerHTML = '<div class="text-xs text-slate-400 text-center py-6">尚無學生資料</div>';
+        return;
+      }
+
+      document.getElementById('teacherEmptyState').classList.add('hidden');
+      document.getElementById('teacherEditorPanel').classList.remove('hidden');
+
+      if (!list.some(r => r.id === state.selectedStudentId)) {
+        state.selectedStudentId = list[0].id;
+      }
+      const activeRec = list.find(r => r.id === state.selectedStudentId);
+
+      list.forEach(rec => {
+        const isSel = rec.id === activeRec.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `w-full text-left px-3 py-2.5 rounded-xl border flex items-center justify-between gap-2 transition ${
+          isSel ? 'bg-amber-50 border-amber-400 shadow-xs' : 'bg-white border-slate-200 hover:bg-slate-50'
+        }`;
+        const len = (rec.comment || '').length;
+        const lenColor = len > 200 ? 'text-rose-600 font-bold' : 'text-emerald-700';
+        btn.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">${rec.seat}號</span>
+            <span class="text-sm font-bold text-slate-800 truncate">${rec.name}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="text-[11px] text-slate-500 max-w-[68px] truncate">${rec.anime || ''}</span>
+            <span class="text-[11px] ${lenColor}">${len}字</span>
+          </div>
+        `;
+        btn.addEventListener('click', () => {
+          state.selectedStudentId = rec.id;
+          renderTeacherView();
+        });
+        listContainer.appendChild(btn);
+      });
+
+      const isBoy = activeRec.gender !== 'girl';
+      const avatar = document.getElementById('tAvatar');
+      avatar.textContent = isBoy ? '👦' : '👧';
+      avatar.className = `w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shadow-sm ${isBoy ? 'bg-sky-100' : 'bg-rose-100'}`;
+
+      document.getElementById('tSeatBadge').textContent = `${activeRec.seat}號`;
+      document.getElementById('tName').textContent = activeRec.name;
+      const gBadge = document.getElementById('tGenderBadge');
+      gBadge.textContent = isBoy ? state.classSettings.boyPoem : state.classSettings.girlPoem;
+      gBadge.className = `px-2.5 py-0.5 rounded-full text-xs font-bold ${isBoy ? 'bg-sky-100 text-sky-800' : 'bg-rose-100 text-rose-800'}`;
+
+      document.getElementById('tAnime').textContent = activeRec.anime || '未填寫';
+      document.getElementById('tAnimeTrait').textContent = formatTraitList(activeRec.animeTrait, activeRec.anime);
+      document.getElementById('tStudentNote').textContent = activeRec.studentNote || '（無補充）';
+      document.getElementById('tTeacherNote').value = activeRec.teacherNote || '';
+
+      const history = getPastSemesterHistory(activeRec.seat, activeRec.name);
+      const histBox = document.getElementById('tHistoryBox');
+      if (history.length > 0) {
+        histBox.classList.remove('hidden');
+        histBox.innerHTML = `<div class="font-bold mb-1">📚 過往學期紀錄（避免評語重複）：</div>` +
+          history.map(h => `<div>• <strong>${h.sem}</strong>（喜愛：${h.record.anime || '無'}）：${(h.record.comment || '').slice(0, 68)}...</div>`).join('');
+      } else {
+        histBox.classList.add('hidden');
+      }
+
+      const rGrid = document.getElementById('tRatingsGrid');
+      rGrid.innerHTML = '';
+      INDICATORS.forEach(ind => {
+        const val = Number(activeRec.ratings?.[ind.key] ?? 4);
+        const tone = val >= 5
+          ? 'border-emerald-300 bg-emerald-50/80 text-emerald-900'
+          : val <= 3
+            ? 'border-orange-300 bg-orange-50/80 text-orange-900'
+            : 'border-slate-200 bg-slate-50/60 text-slate-700';
+
+        const card = document.createElement('div');
+        card.className = `rounded-xl border px-2.5 py-2 flex items-center justify-between gap-1 ${tone}`;
+        card.innerHTML = `<span class="text-xs font-bold truncate" title="${ind.label}">${ind.label}</span>`;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'px-2 py-0.5 rounded-md bg-white/90 border border-current/20 text-xs font-bold hover:scale-105 transition shrink-0';
+        btn.textContent = `${val}★`;
+        btn.title = '點擊切換分數 (1~5)';
+        btn.addEventListener('click', () => {
+          const next = val >= 5 ? 1 : val + 1;
+          activeRec.ratings[ind.key] = next;
+          activeRec.comment = generateComment(activeRec, state.activeSemester);
+          activeRec.updatedAt = new Date().toISOString();
+          saveState();
+          renderTeacherView();
+        });
+        card.appendChild(btn);
+        rGrid.appendChild(card);
+      });
+
+      const ta = document.getElementById('tCommentTextarea');
+      ta.value = activeRec.comment || '';
+      updateCharCountBadge(ta.value);
+    }
+
+    function updateCharCountBadge(text) {
+      const len = (text || '').length;
+      const badge = document.getElementById('charCountBadge');
+      badge.textContent = `${len} / 200 字`;
+      if (len > 200) {
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300';
+      } else if (len >= 150) {
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+      } else {
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+      }
+    }
+
+    // ---------- VIEW 3: ROSTER & DIRECT DOWNLOADS ----------
+    function renderRosterView() {
+      const sem = SEMESTERS[state.activeSemester];
+      const list = getCurrentList();
+      const total = Math.max(1, Number(state.classSettings.classSize) || 28);
+      const realCount = list.length;
+      const pct = Math.min(100, Math.round((realCount / total) * 100));
+
+      document.getElementById('rosterHeading').innerHTML =
+        `<i data-lucide="folder-down" class="w-5 h-5 text-emerald-600"></i><span>${sem.label}・全班座號評語彙整與下載</span>`;
+      document.getElementById('progressText').textContent = `已完成 ${realCount} / ${total} 位（${pct}%）`;
+      document.getElementById('progressBar').style.width = `${pct}%`;
+
+      const tbody = document.getElementById('rosterTableBody');
+      tbody.innerHTML = '';
+
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400">本學期尚未收到學生自評資料，請分享 QR Code 給學生填寫後按「同步最新學生自評」。</td></tr>`;
+        return;
+      }
+
+      list.forEach(rec => {
+        const len = (rec.comment || '').length;
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-amber-50/40 transition align-top';
+        tr.innerHTML = `
+          <td class="py-3 px-3 font-bold text-slate-700">${rec.seat}號</td>
+          <td class="py-3 px-3">
+            <div class="font-bold text-slate-800">${rec.name}</div>
+            <span class="inline-block mt-0.5 text-[10px] px-1.5 py-0.5 rounded ${rec.gender === 'girl' ? 'bg-rose-100 text-rose-700' : 'bg-sky-100 text-sky-700'}">${rec.gender === 'girl' ? '女・蘭芷' : '男・喬柏'}</span>
+          </td>
+          <td class="py-3 px-3 text-slate-600 font-medium">${rec.anime || '—'}</td>
+          <td class="py-3 px-3 text-slate-700 leading-relaxed">${rec.comment || ''}</td>
+          <td class="py-3 px-3 text-center">
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold ${len > 200 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">${len}</span>
+          </td>
+          <td class="py-3 px-3 text-center whitespace-nowrap">
+            <button type="button" class="edit-row-btn text-xs font-bold text-amber-700 hover:underline mr-2">微調</button>
+            <button type="button" class="copy-row-btn text-xs font-bold text-sky-700 hover:underline">複製</button>
+          </td>
+        `;
+        tr.querySelector('.edit-row-btn').addEventListener('click', () => {
+          state.selectedStudentId = rec.id;
+          state.activeTab = 'teacher';
+          renderAll();
+        });
+        tr.querySelector('.copy-row-btn').addEventListener('click', () => {
+          copyText(rec.comment || '', `已複製 ${rec.seat}號 ${rec.name} 的評語`);
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    // ==================== MODALS & AUTH ====================
+    function openPinModal() {
+      document.getElementById('pinInput').value = '';
+      document.getElementById('pinErrorMsg').classList.add('hidden');
+      document.getElementById('pinModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('pinInput').focus(), 50);
+    }
+
+    function verifyPin() {
+      const entered = document.getElementById('pinInput').value.trim();
+      const target = (state.classSettings.teacherPin || '306').trim();
+      if (entered === target) {
+        state.teacherUnlocked = true;
+        state.studentSubmitted = false;
+        state.activeTab = 'roster';
+        document.getElementById('pinModal').classList.add('hidden');
+        renderAll();
+        showToast('已解鎖老師後台！正在自動同步學生自評...', 'success');
+        pullSubmissionsFromCloud(true);
+      } else {
+        document.getElementById('pinErrorMsg').classList.remove('hidden');
+      }
+    }
+
+    function openQrModal() {
+      const base = location.href.split('?')[0].split('#')[0];
+      const room = encodeURIComponent(state.classSettings.roomId || 'ymps306');
+      const sem = encodeURIComponent(state.activeSemester);
+      const url = `${base}?mode=student&room=${room}&sem=${sem}&openExternalBrowser=1`;
+
+      document.getElementById('studentShareUrlInput').value = url;
+      document.getElementById('qrRoomLabel').textContent = `雲端教室代碼：${state.classSettings.roomId || 'ymps306'}（${SEMESTERS[state.activeSemester].label}）`;
+
+      const qrBox = document.getElementById('qrCodeCanvas');
+      qrBox.innerHTML = '';
+      if (window.QRCode) {
+        new QRCode(qrBox, {
+          text: url,
+          width: 176,
+          height: 176,
+          colorDark: '#0F172A',
+          colorLight: '#FFFFFF',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+      document.getElementById('qrModal').classList.remove('hidden');
+    }
+
+    // ==================== EVENT HANDLERS ====================
+    function bindEvents() {
+      // Semester switcher
+      document.querySelectorAll('.sem-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeSemester = btn.dataset.sem;
+          state.selectedStudentId = getCurrentList()[0]?.id || null;
+          saveState();
+          renderAll();
+          showToast(`已切換至「${SEMESTERS[state.activeSemester].label}」`, 'info');
+        });
+      });
+
+      // Teacher Auth / Lock
+      const handleAuthClick = () => {
+        if (state.teacherUnlocked) {
+          state.teacherUnlocked = false;
+          state.activeTab = 'student';
+          state.studentSubmitted = false;
+          renderAll();
+          showToast('已鎖定老師後台，切回學生保密模式', 'info');
+        } else {
+          openPinModal();
+        }
+      };
+      document.getElementById('teacherAuthBtn').addEventListener('click', handleAuthClick);
+      document.getElementById('footerTeacherBtn').addEventListener('click', () => {
+        if (!state.teacherUnlocked) openPinModal();
+        else { state.activeTab = 'roster'; renderAll(); }
+      });
+
+      document.getElementById('closePinBtn').addEventListener('click', () => document.getElementById('pinModal').classList.add('hidden'));
+      document.getElementById('cancelPinBtn').addEventListener('click', () => document.getElementById('pinModal').classList.add('hidden'));
+      document.getElementById('confirmPinBtn').addEventListener('click', verifyPin);
+      document.getElementById('pinInput').addEventListener('keydown', e => {
+        if (e.key === 'Enter') verifyPin();
+      });
+
+      // Teacher Nav tabs
+      document.getElementById('tabStudent').addEventListener('click', () => { state.activeTab = 'student'; state.studentSubmitted = false; renderAll(); });
+      document.getElementById('tabTeacher').addEventListener('click', () => { state.activeTab = 'teacher'; renderAll(); });
+      document.getElementById('tabRoster').addEventListener('click', () => { state.activeTab = 'roster'; renderAll(); });
+      document.getElementById('goToStudentTabBtn').addEventListener('click', () => { state.activeTab = 'student'; state.studentSubmitted = false; renderAll(); });
+
+      // QR Modal
+      document.getElementById('openShareQrBtn').addEventListener('click', openQrModal);
+      document.getElementById('closeQrBtn').addEventListener('click', () => document.getElementById('qrModal').classList.add('hidden'));
+      document.getElementById('copyStudentLinkBtn').addEventListener('click', () => {
+        const url = document.getElementById('studentShareUrlInput').value;
+        copyText(url, '已複製學生專屬填寫連結！');
+      });
+
+      // Cloud Sync Buttons
+      document.getElementById('syncNowBtn').addEventListener('click', () => pullSubmissionsFromCloud(false));
+      document.getElementById('rosterSyncBtn').addEventListener('click', () => pullSubmissionsFromCloud(false));
+
+      // Auto-sync when teacher returns to tab
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && state.teacherUnlocked) {
+          pullSubmissionsFromCloud(true);
+        }
+      });
+
+      // Student form inputs
+      document.getElementById('stuSeat').addEventListener('input', e => {
+        formDraft.seat = e.target.value;
+        const num = Number(e.target.value);
+        if (num >= 1 && num <= 15) { formDraft.gender = 'boy'; renderStudentView(); }
+        else if (num >= 16 && num <= 40) { formDraft.gender = 'girl'; renderStudentView(); }
+      });
+      document.getElementById('stuName').addEventListener('input', e => { formDraft.name = e.target.value; });
+      document.getElementById('stuNote').addEventListener('input', e => { formDraft.studentNote = e.target.value; });
+
+      const addCustomAnimes = () => {
+        const inp = document.getElementById('stuAnimeCustom');
+        const items = splitMultiText(inp.value);
+        if (!items.length) return;
+        items.forEach(item => {
+          if (!formDraft.animes.includes(item)) formDraft.animes.push(item);
+        });
+        inp.value = '';
+        renderStudentView();
+      };
+      document.getElementById('addCustomAnimeBtn').addEventListener('click', addCustomAnimes);
+      document.getElementById('stuAnimeCustom').addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); addCustomAnimes(); }
+      });
+      document.getElementById('clearAnimesBtn').addEventListener('click', () => {
+        formDraft.animes = [];
+        renderStudentView();
+      });
+
+      const addCustomTraits = () => {
+        const inp = document.getElementById('stuTraitCustom');
+        const items = splitMultiText(inp.value);
+        if (!items.length) return;
+        items.forEach(item => {
+          if (!formDraft.animeTraits.includes(item)) formDraft.animeTraits.push(item);
+        });
+        inp.value = '';
+        renderStudentView();
+      };
+      document.getElementById('addCustomTraitBtn').addEventListener('click', addCustomTraits);
+      document.getElementById('stuTraitCustom').addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); addCustomTraits(); }
+      });
+      document.getElementById('clearTraitsBtn').addEventListener('click', () => {
+        formDraft.animeTraits = [];
+        renderStudentView();
+      });
+
+      document.getElementById('genderBoyBtn').addEventListener('click', () => { formDraft.gender = 'boy'; renderStudentView(); });
+      document.getElementById('genderGirlBtn').addEventListener('click', () => { formDraft.gender = 'girl'; renderStudentView(); });
+
+      document.getElementById('resetStudentFormBtn').addEventListener('click', () => {
+        state.editingStudentId = null;
+        formDraft = createEmptyFormDraft();
+        renderStudentView();
+        showToast('表單已清空', 'info');
+      });
+
+      // Student Submit (Generates comment silently in background, pushes to cloud, shows surprise screen!)
+      document.getElementById('submitStudentBtn').addEventListener('click', async () => {
+        const name = formDraft.name.trim();
+        const seat = Number(formDraft.seat);
+        if (!seat || seat < 1) { showToast('請先輸入正確的座號喔！', 'error'); return; }
+        if (!name) { showToast('請先輸入你的姓名喔！', 'error'); return; }
+
+        const btnLabel = document.getElementById('submitBtnLabel');
+        btnLabel.textContent = '傳送給老師中...';
+
+        const list = state.records[state.activeSemester];
+        let targetRec = state.editingStudentId
+          ? list.find(r => r.id === state.editingStudentId)
+          : list.find(r => Number(r.seat) === seat && !r.isSample);
+
+        // Also pick up anything typed in custom boxes even if student forgot to press "+ 新增"
+        const extraAnimes = splitMultiText(document.getElementById('stuAnimeCustom').value);
+        extraAnimes.forEach(item => { if (!formDraft.animes.includes(item)) formDraft.animes.push(item); });
+        document.getElementById('stuAnimeCustom').value = '';
+
+        const extraTraits = splitMultiText(document.getElementById('stuTraitCustom').value);
+        extraTraits.forEach(item => { if (!formDraft.animeTraits.includes(item)) formDraft.animeTraits.push(item); });
+        document.getElementById('stuTraitCustom').value = '';
+
+        const animeFinal = formDraft.animes.length ? formDraft.animes.join('、') : '皮卡丘';
+        const traitFinal = formDraft.animeTraits.join('、');
+
+        if (targetRec) {
+          targetRec.seat = seat;
+          targetRec.name = name;
+          targetRec.gender = formDraft.gender;
+          targetRec.anime = animeFinal;
+          targetRec.animeTrait = traitFinal;
+          targetRec.studentNote = formDraft.studentNote.trim();
+          targetRec.ratings = { ...formDraft.ratings };
+          targetRec.isSample = false;
+          targetRec.updatedAt = new Date().toISOString();
+          targetRec.comment = generateComment(targetRec, state.activeSemester);
+        } else {
+          targetRec = {
+            id: 'stu_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+            seat,
+            name,
+            gender: formDraft.gender,
+            anime: animeFinal,
+            animeTrait: traitFinal,
+            studentNote: formDraft.studentNote.trim(),
+            teacherNote: '',
+            ratings: { ...formDraft.ratings },
+            variantSeed: seat * 3 + list.length,
+            comment: '',
+            isSample: false,
+            updatedAt: new Date().toISOString()
+          };
+          targetRec.comment = generateComment(targetRec, state.activeSemester);
+          list.push(targetRec);
+        }
+
+        state.selectedStudentId = targetRec.id;
+        saveState();
+
+        // Silently upload to cloud room so teacher receives it without student copying any code
+        const synced = await pushSubmissionToCloud(targetRec, state.activeSemester);
+        btnLabel.textContent = '送出我的期末自評 ✨';
+
+        const wasTeacherEditing = Boolean(state.editingStudentId && state.teacherUnlocked);
+        state.editingStudentId = null;
+        formDraft = createEmptyFormDraft();
+
+        if (wasTeacherEditing) {
+          state.activeTab = 'teacher';
+          renderAll();
+          showToast(`已更新 ${seat}號 ${name} 的資料與評語！`);
+        } else {
+          // Show surprise confirmation — NEVER show generated comment to student!
+          state.studentSubmitted = true;
+          state.lastSubmittedInfo = { seat, name, anime: animeFinal, synced };
+          renderAll();
+        }
+      });
+
+      document.getElementById('nextStudentBtn').addEventListener('click', () => {
+        state.studentSubmitted = false;
+        formDraft = createEmptyFormDraft();
+        renderAll();
+      });
+
+      // Teacher controls
+      document.getElementById('newFromTeacherBtn').addEventListener('click', () => {
+        state.editingStudentId = null;
+        state.studentSubmitted = false;
+        formDraft = createEmptyFormDraft();
+        state.activeTab = 'student';
+        renderAll();
+      });
+
+      document.getElementById('editInStudentTabBtn').addEventListener('click', () => {
+        const list = state.records[state.activeSemester];
+        const rec = list.find(r => r.id === state.selectedStudentId);
+        if (!rec) return;
+        state.editingStudentId = rec.id;
+        state.studentSubmitted = false;
+        formDraft = {
+          seat: rec.seat,
+          name: rec.name,
+          gender: rec.gender,
+          animes: splitMultiText(rec.anime),
+          animeTraits: splitMultiText(rec.animeTrait),
+          studentNote: rec.studentNote || '',
+          ratings: { ...rec.ratings }
+        };
+        state.activeTab = 'student';
+        renderAll();
+      });
+
+      document.getElementById('deleteStudentBtn').addEventListener('click', () => {
+        const list = state.records[state.activeSemester];
+        const idx = list.findIndex(r => r.id === state.selectedStudentId);
+        if (idx === -1) return;
+        const removed = list.splice(idx, 1)[0];
+        state.selectedStudentId = getCurrentList()[0]?.id || null;
+        saveState();
+        renderAll();
+        showToast(`已刪除 ${removed.seat}號 ${removed.name}`, 'info');
+      });
+
+      document.getElementById('tTeacherNote').addEventListener('input', e => {
+        const rec = (state.records[state.activeSemester] || []).find(r => r.id === state.selectedStudentId);
+        if (!rec) return;
+        rec.teacherNote = e.target.value;
+        saveState();
+      });
+
+      document.getElementById('tCommentTextarea').addEventListener('input', e => {
+        const rec = (state.records[state.activeSemester] || []).find(r => r.id === state.selectedStudentId);
+        if (!rec) return;
+        rec.comment = e.target.value;
+        updateCharCountBadge(rec.comment);
+        saveState();
+      });
+
+      document.getElementById('shuffleCommentBtn').addEventListener('click', () => {
+        const rec = (state.records[state.activeSemester] || []).find(r => r.id === state.selectedStudentId);
+        if (!rec) return;
+        rec.variantSeed = (rec.variantSeed || 0) + 1;
+        rec.comment = generateComment(rec, state.activeSemester);
+        saveState();
+        renderTeacherView();
+        showToast('已重新組合全新句型（200字內）');
+      });
+
+      document.getElementById('trimCommentBtn').addEventListener('click', () => {
+        const rec = (state.records[state.activeSemester] || []).find(r => r.id === state.selectedStudentId);
+        if (!rec) return;
+        rec.comment = trimTo200(rec.comment);
+        saveState();
+        renderTeacherView();
+        showToast('已精簡至 200 字以內');
+      });
+
+      document.getElementById('copyCommentBtn').addEventListener('click', () => {
+        const rec = (state.records[state.activeSemester] || []).find(r => r.id === state.selectedStudentId);
+        if (!rec) return;
+        copyText(rec.comment || '', `已複製 ${rec.seat}號 ${rec.name} 的評語`);
+      });
+
+      document.getElementById('copyAiPromptBtn').addEventListener('click', () => {
+        const rec = (state.records[state.activeSemester] || []).find(r => r.id === state.selectedStudentId);
+        if (!rec) return;
+        const sem = SEMESTERS[state.activeSemester];
+        const cfg = state.classSettings;
+        const poem = rec.gender === 'girl'
+          ? `${cfg.girlPoem}（${cfg.girlPoemDesc}）`
+          : `${cfg.boyPoem}（${cfg.boyPoemDesc}）`;
+        const scoresText = INDICATORS.map(i => `${i.label}:${rec.ratings[i.key]}分`).join('、');
+        const prompt = `請幫我以國小導師口吻，為${sem.label}的學生「${rec.name}」（${rec.gender === 'girl' ? '女' : '男'}）撰寫一段 200 個字以內（含標點）的期末評語。\n1. 喜愛動漫角色：${rec.anime}（特質：${rec.animeTrait || '正向特質'}）\n2. 各項指標評分（滿分5分）：${scoresText}\n3. 學生自述：${rec.studentNote || '無'}；老師補充：${rec.teacherNote || '無'}\n4. 務必自然融入班詩期許：「${poem}」，兼顧鼓勵、支持與建設性建議。`;
+        copyText(prompt, '已複製 AI 進階潤飾指令！');
+      });
+
+      // ==================== ROSTER EXPORTS & DOWNLOADS ====================
+      document.getElementById('exportSchoolCsvBtn').addEventListener('click', () => {
+        const list = getCurrentList();
+        if (!list.length) { showToast('目前沒有資料可下載', 'error'); return; }
+        const headers = ['座號', '姓名', '期末評語', '字數'];
+        const rows = list.map(r => [r.seat, r.name, r.comment || '', (r.comment || '').length]);
+        const csv = '\uFEFF' + [headers, ...rows]
+          .map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
+          .join('\r\n');
+        downloadFile(csv, `${state.classSettings.className}_${SEMESTERS[state.activeSemester].short}_校務系統評語.csv`, 'text/csv;charset=utf-8;');
+        showToast('已下載「校務系統評語 CSV」（依座號排列）');
+      });
+
+      document.getElementById('exportFullCsvBtn').addEventListener('click', () => {
+        const list = getCurrentList();
+        if (!list.length) { showToast('目前沒有資料可下載', 'error'); return; }
+        const headers = ['學期', '座號', '姓名', '性別', '喜愛角色', ...INDICATORS.map(i => i.label), '學生自述', '老師觀察', '評語字數', '期末評語'];
+        const rows = list.map(r => [
+          SEMESTERS[state.activeSemester].label,
+          r.seat,
+          r.name,
+          r.gender === 'girl' ? '女' : '男',
+          r.anime || '',
+          ...INDICATORS.map(i => r.ratings[i.key] ?? 4),
+          r.studentNote || '',
+          r.teacherNote || '',
+          (r.comment || '').length,
+          r.comment || ''
+        ]);
+        const csv = '\uFEFF' + [headers, ...rows]
+          .map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
+          .join('\r\n');
+        downloadFile(csv, `${state.classSettings.className}_${SEMESTERS[state.activeSemester].short}_完整自評與評語.csv`, 'text/csv;charset=utf-8;');
+        showToast('已下載完整指標與評語 CSV');
+      });
+
+      document.getElementById('exportTxtBtn').addEventListener('click', () => {
+        const list = getCurrentList();
+        if (!list.length) { showToast('目前沒有資料可下載', 'error'); return; }
+        const title = `${state.classSettings.className} ${SEMESTERS[state.activeSemester].label} 期末評語總表（依座號排列）\n========================================\n\n`;
+        const body = list.map(r => `【${r.seat}號 ${r.name}】（${(r.comment || '').length}字）\n${r.comment || ''}`).join('\n\n');
+        downloadFile('\uFEFF' + title + body, `${state.classSettings.className}_${SEMESTERS[state.activeSemester].short}_期末評語.txt`, 'text/plain;charset=utf-8;');
+        showToast('已下載純文字檔 (.txt) 到裝置！');
+      });
+
+      document.getElementById('copyPureColumnBtn').addEventListener('click', () => {
+        const list = getCurrentList();
+        if (!list.length) { showToast('目前沒有資料可複製', 'error'); return; }
+        const pureLines = list.map(r => (r.comment || '').replace(/\r?\n/g, ' ')).join('\n');
+        copyText(pureLines, `已複製 ${list.length} 筆純評語（依座號逐行，可直接貼入 Excel/校務系統）`);
+      });
+
+      document.getElementById('copyAllCommentsBtn').addEventListener('click', () => {
+        const list = getCurrentList();
+        if (!list.length) { showToast('目前沒有資料可複製', 'error'); return; }
+        const text = list.map(r => `${r.seat}號 ${r.name}\n${r.comment || ''}`).join('\n\n');
+        copyText(text, `已複製全班 ${list.length} 篇評語（含座號姓名）`);
+      });
+
+      document.getElementById('batchRegenBtn').addEventListener('click', () => {
+        const list = state.records[state.activeSemester];
+        if (!list.length) return;
+        list.forEach((rec, i) => {
+          rec.variantSeed = (rec.variantSeed || 0) + i + 1;
+          rec.comment = generateComment(rec, state.activeSemester);
+        });
+        saveState();
+        renderRosterView();
+        showToast('已為全班重新組合多樣化評語！');
+      });
+
+      document.getElementById('exportJsonBtn').addEventListener('click', () => {
+        const data = JSON.stringify({
+          version: 2,
+          exportedAt: new Date().toISOString(),
+          classSettings: state.classSettings,
+          records: state.records
+        }, null, 2);
+        downloadFile(data, `${state.classSettings.className}_兩年四學期評語備份.json`, 'application/json');
+        showToast('已下載 4 學期完整備份 JSON');
+      });
+
+      document.getElementById('importJsonFile').addEventListener('change', e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (!parsed.records) throw new Error('invalid');
+            state.records = { '3a': [], '3b': [], '4a': [], '4b': [], ...parsed.records };
+            if (parsed.classSettings) state.classSettings = { ...state.classSettings, ...parsed.classSettings };
+            state.selectedStudentId = getCurrentList()[0]?.id || null;
+            saveState();
+            renderAll();
+            showToast('已成功還原備份資料！');
+          } catch (err) {
+            showToast('JSON 檔案格式不正確', 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('clearSamplesBtn').addEventListener('click', () => {
+        const before = state.records[state.activeSemester].length;
+        state.records[state.activeSemester] = state.records[state.activeSemester].filter(r => !r.isSample);
+        const removed = before - state.records[state.activeSemester].length;
+        state.selectedStudentId = getCurrentList()[0]?.id || null;
+        saveState();
+        renderAll();
+        showToast(removed > 0 ? `已清除 ${removed} 筆範例資料` : '目前沒有範例資料', 'info');
+      });
+
+      // Settings modal
+      const modal = document.getElementById('settingsModal');
+      document.getElementById('openSettingsBtn').addEventListener('click', () => {
+        const c = state.classSettings;
+        document.getElementById('setClassName').value = c.className;
+        document.getElementById('setClassSize').value = c.classSize;
+        document.getElementById('setRoomId').value = c.roomId || 'ymps306';
+        document.getElementById('setTeacherPin').value = c.teacherPin || '306';
+        document.getElementById('setBoyPoem').value = c.boyPoem;
+        document.getElementById('setBoyDesc').value = c.boyPoemDesc;
+        document.getElementById('setGirlPoem').value = c.girlPoem;
+        document.getElementById('setGirlDesc').value = c.girlPoemDesc;
+        modal.classList.remove('hidden');
+      });
+      const closeModal = () => modal.classList.add('hidden');
+      document.getElementById('closeSettingsBtn').addEventListener('click', closeModal);
+      document.getElementById('cancelSettingsBtn').addEventListener('click', closeModal);
+      document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+        state.classSettings = {
+          className: document.getElementById('setClassName').value.trim() || '水啦！',
+          classSize: Math.max(1, Number(document.getElementById('setClassSize').value) || 28),
+          roomId: document.getElementById('setRoomId').value.trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'ymps306',
+          teacherPin: document.getElementById('setTeacherPin').value.trim() || '306',
+          boyPoem: document.getElementById('setBoyPoem').value.trim() || '喬柏威彥與聰睿',
+          boyPoemDesc: document.getElementById('setBoyDesc').value.trim() || '氣宇軒昂、才德出眾、聰明睿智',
+          girlPoem: document.getElementById('setGirlPoem').value.trim() || '蘭芷婷潔又新穎',
+          girlPoemDesc: document.getElementById('setGirlDesc').value.trim() || '品格高潔、才華出眾、創新聰穎'
+        };
+        saveState();
+        closeModal();
+        renderAll();
+        showToast('班級、雲端教室與密碼設定已更新');
+      });
+    }
+
+    // ==================== INIT ====================
+    loadState();
+    bindEvents();
+    renderAll();
+  </script>
+</body>
+</html>
